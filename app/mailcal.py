@@ -502,7 +502,22 @@ def _when(value):
     return {'date_time': value.get('dateTime'), 'time_zone': value.get('timeZone')}
 
 
-def _event(item, calendar):
+def _reminders(item, defaults=None):
+    """Contract 1.7: minutes before the start at which the owner wants a pop-up, from the event's own reminders or,
+    when it uses the calendar's defaults, the calendar's default reminders. [] = the owner turned them off for this
+    event; None = unknown (e.g. the calendar's defaults weren't in the answer), so Calendar uses its own default."""
+    r = item.get('reminders')
+    if not isinstance(r, dict):
+        return None
+    pick = defaults if r.get('useDefault') else r.get('overrides') or []
+    if not isinstance(pick, list):
+        return None
+    out = sorted({int(x['minutes']) for x in pick if isinstance(x, dict) and x.get('method', 'popup') == 'popup'
+                  and isinstance(x.get('minutes'), int) and 0 <= x['minutes'] <= 40320})
+    return out[:5]
+
+
+def _event(item, calendar, default_reminders=None):
     attendees = [{'email': a.get('email'), 'name': a.get('displayName', '')[:120], 'response': _resp_out(a.get('responseStatus')),
                   'self': bool(a.get('self')), 'organizer': bool(a.get('organizer'))}
                  for a in item.get('attendees') or [] if isinstance(a, dict)][:100]
@@ -515,7 +530,8 @@ def _event(item, calendar):
             'is_organizer': bool(organizer.get('self')), 'my_response': me['response'] if me else None,
             'status': item.get('status'), 'link': item.get('htmlLink'), 'recurring': bool(item.get('recurringEventId') or item.get('recurrence')),
             'online_meeting': item.get('hangoutLink'), 'by_agent': _by(item) == 'agent',
-            'series_id': item.get('recurringEventId') or (item.get('id') if item.get('recurrence') else None)}
+            'series_id': item.get('recurringEventId') or (item.get('id') if item.get('recurrence') else None),
+            'reminders': _reminders(item, default_reminders)}
 
 
 # Who last added or changed an event through this app (contract 1.4): a private extended property, only visible to this
@@ -591,7 +607,8 @@ def calendar_list_events(call, args):
     if args.get('page_token'):
         params['pageToken'] = _id(args, 'page_token', r'[A-Za-z0-9_=-]{1,512}')
     listing = call('GET', f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}/events', params)
-    return {'calendar_id': calendar, 'events': [_event(i, calendar) for i in listing.get('items') or [] if isinstance(i, dict)],
+    defaults = listing.get('defaultReminders') if isinstance(listing.get('defaultReminders'), list) else None
+    return {'calendar_id': calendar, 'events': [_event(i, calendar, defaults) for i in listing.get('items') or [] if isinstance(i, dict)],
             'next_page_token': listing.get('nextPageToken'), 'untrusted': UNTRUSTED}
 
 
