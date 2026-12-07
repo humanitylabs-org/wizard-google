@@ -69,14 +69,19 @@ html[data-skin="signal"] .num { border-radius: 2px; }
 .ops .group { margin: 10px 8px 2px; font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-3); }
 
 /* sheet */
-.wz-sheet { width: min(440px, calc(100% - 24px)); }
+/* #44: floating text panels are solid. Hosted, the shell sends a transparent canvas, translucent --wz-overlay /
+ * --wz-surface and no --wz-panel, and ui.css (the canonical kit snapshot) paints the sheet with those alone, so the
+ * page showed through. Same tint, now over a solid base, and no backdrop blur. */
+:root { --app-panel: var(--wz-panel, var(--wz-base, #05030c)); }
+.wz-sheet { width: min(440px, calc(100% - 24px)); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--app-panel); backdrop-filter: none; -webkit-backdrop-filter: none; }
+.wz-sheet-x { background: linear-gradient(var(--fill), var(--fill)), linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--app-panel); }
 .wz-sheet h2 { margin: 0 0 8px; font-size: 18px; }
 .spinner { width: 28px; height: 28px; margin: 12px auto; border-radius: 50%; border: 3px solid var(--line-2); border-top-color: var(--accent); animation: spin 900ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 /* A ticked permission is the important state, not a finished to-do: keep it bright. */
 .toggle[aria-pressed="true"] .wz-main b { color: var(--ink); }
 /* Sheet actions stay in reach while the list scrolls. */
-.wz-sheet > .actions:last-child { position: sticky; bottom: calc(-1 * var(--wz-space-4)); margin: 12px calc(-1 * var(--wz-space-4)) calc(-1 * var(--wz-space-4)); padding: 12px var(--wz-space-4) var(--wz-space-4); background: var(--wz-overlay); backdrop-filter: blur(20px); border-top: 1px solid var(--line); }
+.wz-sheet > .actions:last-child { position: sticky; bottom: calc(-1 * var(--wz-space-4)); margin: 12px calc(-1 * var(--wz-space-4)) calc(-1 * var(--wz-space-4)); padding: 12px var(--wz-space-4) var(--wz-space-4); background: linear-gradient(var(--wz-overlay), var(--wz-overlay)), var(--app-panel); backdrop-filter: none; -webkit-backdrop-filter: none; border-top: 1px solid var(--line); }
 
 /* 0.2: connector pattern (status card, accounts with service switches, one primary action, details collapsed) */
 .wz-conn .sigil { display: grid; place-items: center; overflow: hidden; padding: 0; background: var(--fill-2); }
