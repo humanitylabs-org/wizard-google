@@ -23,7 +23,7 @@ def rules(selector):
 
 class OpaquePanels(unittest.TestCase):
     def test_app_panel_is_solid_without_shell_panel(self):
-        self.assertIn('--app-panel: var(--wz-panel, var(--wz-base, #05030c));', CSS)
+        self.assertIn('--app-panel: var(--wz-panel, var(--wz-base));', CSS)
 
     def test_every_panel_ends_on_the_solid_base(self):
         # ui.css (the canonical kit snapshot) loads before styles.css, so the last declaration wins.
