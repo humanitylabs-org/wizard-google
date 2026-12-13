@@ -243,6 +243,19 @@ class Grants(Base):
         self.assertEqual(self.broker.grants_for('app:music')[0]['operations'], ['youtube.read'])
         self.assertEqual(self.broker.state['requests'][asked['id']]['status'], 'approved')
 
+    def test_youtube_subscriptions_pages_through_every_channel(self):
+        account = self.connect(sub='333', email='tube@example.com', ops=('youtube.subscriptions',))[0]['account']
+        self.broker.set_grant('app:wizard-signal', account, ['youtube.subscriptions'])
+        found = self.broker.call('app:wizard-signal', 'youtube.subscriptions', {})
+        self.assertEqual(len(found['channels']), 60)
+        self.assertTrue(found['complete'])
+        self.assertEqual(found['channels'][0], {'id': 'UC' + '0' * 22, 'title': 'FAKE Channel 0'})
+        cut = self.broker.call('app:wizard-signal', 'youtube.subscriptions', {'limit': 10})
+        self.assertEqual((len(cut['channels']), cut['complete']), (10, False))
+        with self.assertRaises(Problem) as caught:
+            self.broker.call('app:other', 'youtube.subscriptions', {})
+        self.assertEqual(caught.exception.code, 'grant_required')
+
     def test_revoke_grant(self):
         grant = self.broker.set_grant('agent:main', self.personal, ['gmail.search'])['grant']
         self.broker.revoke_grant(grant['id'])

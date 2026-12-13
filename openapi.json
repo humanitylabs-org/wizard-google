@@ -84,7 +84,8 @@
            "drive.search",
            "drive.read",
            "contacts.read",
-           "youtube.read"
+           "youtube.read",
+           "youtube.subscriptions"
           ]
          },
          "account": {
@@ -144,7 +145,8 @@
             "drive.search",
             "drive.read",
             "contacts.read",
-            "youtube.read"
+            "youtube.read",
+            "youtube.subscriptions"
            ]
           }
          },
