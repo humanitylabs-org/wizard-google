@@ -42,11 +42,11 @@ def requests_doc(app, client_app):
     """What one app asked for and is waiting on the owner (wizard-social issue 11): Wizard draws the Allow sheet from
     this, inside that app, so the owner never leaves it. The accounts are the ones a grant can name; no tokens."""
     rows = [r for r in app.broker.state['requests'].values() if r['status'] == 'pending' and r['client'] == 'app:' + client_app]
-    ops = OPERATIONS
     accounts = [{'id': a['id'], 'email': a['email']} for a in app.broker.state['accounts'].values() if a.get('status') == 'active']
     return {'app': APP_ID, 'name': 'Google', 'accounts': accounts,
             'requests': [{'id': r['id'], 'label': client_label(r['client']), 'reason': r.get('reason', ''), 'account': r.get('account'),
-                          'operations': [{'id': o, 'label': ops[o]['label'], 'writes': ops[o]['writes']} for o in r['operations'] if o in ops]}
+                          'operations': [{'id': o, 'label': OPERATIONS[o]['label'], 'writes': OPERATIONS[o]['writes']}
+                                         for o in r['operations'] if o in OPERATIONS]}
                          for r in rows]}
 
 
@@ -703,16 +703,21 @@ def handler_for(app):
                 decide = re.fullmatch(REQUESTS_PATH + r'/([A-Za-z0-9_-]{4,64})', path)
                 if decide:
                     # The owner tapped Allow (or Not now) on Wizard's sheet for this request; only that app's requests.
+                    # Same proof as this app's own approve route: the owner, this origin, and a session with its
+                    # CSRF token (Wizard bootstraps one on /api/session first), plus the sheet's own header.
                     host = self.panel_owner('X-Wizard-App-Access')
                     self.same_origin_write(host)
+                    self.session(csrf=True)
                     body = self.body()
                     item = app.broker.state['requests'].get(decide.group(1))
                     if not item or not APP_NAME.fullmatch(body.get('app') or '') or item['client'] != 'app:' + body['app'] \
                             or not isinstance(body.get('approve'), bool) or not set(body) <= {'app', 'approve', 'account'}:
                         raise Problem(404, 'request_not_found', 'This request is no longer waiting.')
+                    active = [a['id'] for a in app.broker.state['accounts'].values() if a.get('status') == 'active']
                     account = body.get('account') if isinstance(body.get('account'), str) else None
+                    if account is not None and account not in active:
+                        raise Problem(400, 'invalid_account', 'Choose one of the Google accounts signed in here.')
                     if body['approve'] and account is None:
-                        active = [a['id'] for a in app.broker.state['accounts'].values() if a.get('status') == 'active']
                         account = item.get('account') or (active[0] if len(active) == 1 else None)
                     app.broker.decide(item['id'], body['approve'], account)
                     return self.send_json(200, requests_doc(app, body['app']))

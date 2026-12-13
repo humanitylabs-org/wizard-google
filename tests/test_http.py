@@ -391,6 +391,13 @@ class ShellOwner(unittest.TestCase):
             self.assertEqual(c.send('GET', '/api/panel/requests?app=wizard-social', headers={**who, 'Sec-Fetch-Site': 'cross-site'}, browser=False)[0], 403)
             self.assertEqual(c.send('GET', '/api/panel/requests?app=Bad!', headers=who, browser=False)[0], 400)
             url = '/api/panel/requests/' + asked['id']
+            # Deciding needs a session and its CSRF token, like the app's own approve route
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box}, browser=False)[0], 401)
+            c.bootstrap({'Tailscale-User-Login': 'owner@example.com'})
+            session = {'Cookie': c.cookie, 'X-CSRF-Token': c.csrf}
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box, 'Cookie': c.cookie, 'X-CSRF-Token': 'wrong'}, browser=False)[0], 403)
+            who = {**who, **session}
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True, 'account': 'not-signed-in'}, {**who, 'Origin': box}, browser=False)[0], 400)
             self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': 'https://evil.example'}, browser=False)[0], 403)
             self.assertEqual(c.send('POST', url, {'app': 'other-app', 'approve': True}, {**who, 'Origin': box}, browser=False)[0], 404)
             self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': 'yes'}, {**who, 'Origin': box}, browser=False)[0], 404)
