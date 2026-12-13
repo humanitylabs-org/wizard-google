@@ -41,6 +41,7 @@ OPERATIONS = {
     'drive.read':     {'label': 'Read files', 'group': 'Drive', 'scope': SCOPE + 'drive.readonly', 'api': 'drive.googleapis.com', 'writes': False},
     'contacts.read':  {'label': 'Look up contacts', 'group': 'Contacts', 'scope': SCOPE + 'contacts.readonly', 'api': 'people.googleapis.com', 'writes': False},
     'youtube.read':   {'label': 'Look up videos', 'group': 'YouTube', 'scope': SCOPE + 'youtube.readonly', 'api': 'youtube.googleapis.com', 'writes': False},
+    'youtube.subscriptions': {'label': 'See the channels you subscribe to', 'group': 'YouTube', 'scope': SCOPE + 'youtube.readonly', 'api': 'youtube.googleapis.com', 'writes': False},
 }
 APIS = {
     'gmail.googleapis.com': 'Gmail API',
@@ -470,10 +471,30 @@ def youtube_video(call, args):
     return {'videos': items}
 
 
+def youtube_subscriptions(call, args):
+    """The channels the account subscribes to (id and title), newest pages first, up to `limit`."""
+    limit = number(args, 'limit', 1000, 1, 5000)
+    channels, token = [], None
+    while len(channels) < limit:
+        query = {'part': 'snippet', 'mine': 'true', 'maxResults': 50, 'order': 'alphabetical'}
+        if token:
+            query['pageToken'] = token
+        page = call('GET', f'{YOUTUBE}/subscriptions?' + urllib.parse.urlencode(query))
+        for item in page.get('items', []):
+            snippet = item.get('snippet') or {}
+            cid = str((snippet.get('resourceId') or {}).get('channelId') or '')
+            if re.fullmatch(r'UC[A-Za-z0-9_-]{22}', cid):
+                channels.append({'id': cid, 'title': str(snippet.get('title') or '')[:200]})
+        token = page.get('nextPageToken')
+        if not token or not page.get('items'):
+            break
+    return {'channels': channels[:limit], 'complete': not token}
+
+
 HANDLERS = {
     'gmail.search': gmail_search, 'gmail.read': gmail_read, 'gmail.send': gmail_send,
     'calendar.read': calendar_events, 'calendar.write': calendar_create,
     'drive.search': drive_search, 'drive.read': drive_read,
-    'contacts.read': contacts_search, 'youtube.read': youtube_video,
+    'contacts.read': contacts_search, 'youtube.read': youtube_video, 'youtube.subscriptions': youtube_subscriptions,
 }
 assert set(HANDLERS) == set(OPERATIONS)

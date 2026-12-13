@@ -109,6 +109,12 @@ class FakeGoogle:
             return {'id': mid, 'threadId': 't-' + mid, 'snippet': m['body'][:20], 'labelIds': ['INBOX'],
                     'payload': {'mimeType': 'multipart/alternative', 'headers': [{'name': 'From', 'value': m['from']}, {'name': 'Subject', 'value': m['subject']}],
                                 'parts': [{'mimeType': 'text/plain', 'body': {'data': data}}]}}
+        if parts.path == '/youtube/v3/subscriptions':
+            query = dict(urllib.parse.parse_qsl(parts.query))
+            start = int(query.get('pageToken') or 0)
+            names = [('UC' + f'{i:022d}', f'FAKE Channel {i}') for i in range(60)]
+            page = [{'snippet': {'title': t, 'resourceId': {'kind': 'youtube#channel', 'channelId': c}}} for c, t in names[start:start + 50]]
+            return {'items': page, **({'nextPageToken': str(start + 50)} if start + 50 < len(names) else {})}
         if parts.path == '/gmail/v1/users/me/profile':
             return {'emailAddress': 'x'}
         if parts.path.startswith('/calendar/v3/calendars/'):
