@@ -161,14 +161,7 @@
       return box;
     }
     for (const s of a.services) {
-      box.append(toggle(s.on, s.label, s.on ? s.what : (s.granted ? 'Off' : 'Off · Google asks you once'), async e => {
-        const t = e.currentTarget; if (busy) return; busy = true; t.disabled = true;
-        try { await api(`api/accounts/${a.id}/service`, { service: s.id, on: !s.on }); await refresh(); say(`${s.label} ${s.on ? 'off' : 'on'} for ${a.label || a.email}.`, true); }
-        catch (err) {
-          if (err.code === 'consent_needed') { busy = false; return startSignIn(a, [...a.services.filter(x => x.on).map(x => x.id), s.id]); }
-          say(err.message); t.disabled = false;
-        } finally { busy = false; }
-      }));
+      box.append(toggle(s.on, s.label, s.on ? s.what : (s.granted ? 'Off' : 'Off · Google asks you once'), e => switchService(a, s, e.currentTarget)));
     }
     return box;
   }
@@ -182,6 +175,24 @@
     card.append(el('p', w.message));
     if (w.fix_url) card.append(link('Fix in Google Cloud ↗', w.fix_url));
     return card;
+  }
+  // One service on or off for one account; Google asks once (consent) the first time a service is switched on.
+  async function switchService(a, s, t) {
+    if (busy) return; busy = true; t.disabled = true;
+    try { await api(`api/accounts/${a.id}/service`, { service: s.id, on: !s.on }); sheetClose(); await refresh(); say(`${s.label} ${s.on ? 'off' : 'on'} for ${a.label || a.email}.`, true); }
+    catch (err) {
+      if (err.code === 'consent_needed') { busy = false; return startSignIn(a, [...a.services.filter(x => x.on).map(x => x.id), s.id]); }
+      say(err.message); t.disabled = false;
+    } finally { busy = false; }
+  }
+  // ?start=service&service=<id> (Wizard Social's "Switch on YouTube", wizard-social#17): one button that switches the
+  // service on for the account that lacks it, so the asking app's owner lands on exactly that step.
+  function serviceSheet(id) {
+    const off = home.accounts.filter(a => a.status === 'active').map(a => [a, a.services.find(s => s.id === id && !s.on)]).filter(([, s]) => s);
+    if (!off.length) return !home.accounts.length ? waySheet() : home.accounts.some(a => a.services.some(s => s.id === id)) ? say('Already on.', true) : undefined;
+    const label = off[0][1].label;
+    openSheet(`Switch on ${label}`, el('p', `${off[0][1].what}. Google asks you once.`, 'muted'),
+      actionsOf(...off.map(([a, s]) => button(off.length > 1 ? `On ${a.label || a.email}` : `Switch on ${label}`, e => switchService(a, s, e.currentTarget)))));
   }
   function requestCard(r) {
     const card = el('div', null, 'wz-card ask');
@@ -571,8 +582,10 @@
   document.addEventListener('visibilitychange', () => { if (csrf && document.visibilityState === 'visible' && !sheet.open) refresh().catch(() => {}); });
   fetch('api/session', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Wizard-Request': 'bootstrap' }, body: '{}' })
     .then(async r => { const v = await r.json(); if (!r.ok) throw new Error(v.error?.message || 'Unavailable.'); csrf = v.csrf; await refresh();
-      // Deep links from Mail and Calendar: ?start=own opens your-own-client setup, ?start=quick the Quick connect page.
+      // Deep links from Mail and Calendar: ?start=own opens your-own-client setup, ?start=quick the Quick connect page,
+      // ?start=service&service=youtube one Switch on button for that service (Wizard Social).
       const start = new URLSearchParams(location.search).get('start');
-      if (start === 'own') { if (ready() && home.client) connectSheet(); else go({ kind: 'setup' }); } else if (start === 'quick') go({ kind: 'quick' }); })
+      if (start === 'own') { if (ready() && home.client) connectSheet(); else go({ kind: 'setup' }); } else if (start === 'quick') go({ kind: 'quick' });
+      else if (start === 'service') serviceSheet(new URLSearchParams(location.search).get('service')); })
     .catch(e => { view.replaceChildren(el('div', null, 'wz-empty')); view.firstChild.append(el('strong', 'Google is not available'), el('p', e.message)); });
 })();
