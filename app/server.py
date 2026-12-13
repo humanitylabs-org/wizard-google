@@ -15,7 +15,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from broker import Broker, Problem  # noqa: E402
+from broker import Broker, Problem, client_label  # noqa: E402
 from google import OPERATIONS, SERVICES  # noqa: E402
 import mailcal  # noqa: E402
 import connected  # noqa: E402
@@ -34,6 +34,20 @@ RETIRED_SWITCHES = {'agent-access-panel', 'connected-accounts'}  # wizard-google
 # Connected accounts' Agent access screen (wizard-google#30): an owner page on the same box origin reads and sets this
 # app's agent levels here. Nothing is copied there; this app stays the only store.
 PANEL_PATH = '/api/panel/agent-access'
+REQUESTS_PATH = '/api/panel/requests'  # Wizard's own Allow sheet (wizard-social issue 11)
+APP_NAME = re.compile(r'[a-z0-9][a-z0-9-]{0,63}')
+
+
+def requests_doc(app, client_app):
+    """What one app asked for and is waiting on the owner (wizard-social issue 11): Wizard draws the Allow sheet from
+    this, inside that app, so the owner never leaves it. The accounts are the ones a grant can name; no tokens."""
+    rows = [r for r in app.broker.state['requests'].values() if r['status'] == 'pending' and r['client'] == 'app:' + client_app]
+    ops = OPERATIONS
+    accounts = [{'id': a['id'], 'email': a['email']} for a in app.broker.state['accounts'].values() if a.get('status') == 'active']
+    return {'app': APP_ID, 'name': 'Google', 'accounts': accounts,
+            'requests': [{'id': r['id'], 'label': client_label(r['client']), 'reason': r.get('reason', ''), 'account': r.get('account'),
+                          'operations': [{'id': o, 'label': ops[o]['label'], 'writes': ops[o]['writes']} for o in r['operations'] if o in ops]}
+                         for r in rows]}
 
 
 def panel_doc(app):
@@ -445,11 +459,12 @@ def handler_for(app):
                 raise Problem(403, 'origin_rejected', 'Open this app from your Wizard.')
             return host
 
-        def panel_owner(self):
+        def panel_owner(self, header='X-Wizard-Agent-Access'):
             # Connected accounts' Agent access screen (wizard-google#30): the owner (Tailscale Serve login or owner
             # token) from a page on this box's origin, with `X-Wizard-Agent-Access: 1` (a custom header, so no other
-            # site can send it). No session: the screen is another app's page.
-            if self.headers.get('X-Wizard-Agent-Access') != '1':
+            # site can send it). No session: the screen is another app's page. Wizard's Allow sheet sends
+            # `X-Wizard-App-Access: 1` instead (wizard-social issue 11).
+            if self.headers.get(header) != '1':
                 raise Problem(403, 'owner_only', 'Only this Wizard\'s owner can see or change agent access.')
             host = self.owner()
             if (self.headers.get('Sec-Fetch-Site') or 'same-origin').lower() != 'same-origin':
@@ -543,6 +558,11 @@ def handler_for(app):
                 if path == PANEL_PATH:
                     self.panel_owner()
                     return self.send_json(200, panel_doc(app))
+                if path == REQUESTS_PATH:
+                    self.panel_owner('X-Wizard-App-Access')
+                    if not APP_NAME.fullmatch(query.get('app', '')):
+                        raise Problem(400, 'invalid_app', 'Send ?app=<app id>.')
+                    return self.send_json(200, requests_doc(app, query['app']))
                 if path == '/api/connection':
                     self.host()
                     if any(self.headers.get(x) for x in FORWARDING) or any(k.lower().startswith(('tailscale-', 'cf-')) for k in self.headers.keys()):
@@ -680,6 +700,22 @@ def handler_for(app):
                     if body['id'] not in {s['id'] for s in SWITCHES}:
                         raise Problem(404, 'unknown_switch', 'No such switch.')
                     return self.send_json(200, set_switch(app, body['id'], body['on']))
+                decide = re.fullmatch(REQUESTS_PATH + r'/([A-Za-z0-9_-]{4,64})', path)
+                if decide:
+                    # The owner tapped Allow (or Not now) on Wizard's sheet for this request; only that app's requests.
+                    host = self.panel_owner('X-Wizard-App-Access')
+                    self.same_origin_write(host)
+                    body = self.body()
+                    item = app.broker.state['requests'].get(decide.group(1))
+                    if not item or not APP_NAME.fullmatch(body.get('app') or '') or item['client'] != 'app:' + body['app'] \
+                            or not isinstance(body.get('approve'), bool) or not set(body) <= {'app', 'approve', 'account'}:
+                        raise Problem(404, 'request_not_found', 'This request is no longer waiting.')
+                    account = body.get('account') if isinstance(body.get('account'), str) else None
+                    if body['approve'] and account is None:
+                        active = [a['id'] for a in app.broker.state['accounts'].values() if a.get('status') == 'active']
+                        account = item.get('account') or (active[0] if len(active) == 1 else None)
+                    app.broker.decide(item['id'], body['approve'], account)
+                    return self.send_json(200, requests_doc(app, body['app']))
                 if path == PANEL_PATH:
                     host = self.panel_owner()
                     self.same_origin_write(host)
