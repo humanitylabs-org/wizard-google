@@ -364,6 +364,58 @@ class ShellOwner(unittest.TestCase):
         self.assertEqual(c.send('GET', '/api/switches', headers={'Tailscale-User-Login': 'owner@example.com'}, browser=False)[0], 403)
         self.assertEqual(c.send('GET', '/api/switches', headers={**who, 'Tailscale-User-Login': 'guest@example.com'}, browser=False)[0], 401)
 
+    def test_allow_sheet_decides_one_apps_request(self):
+        # wizard-social issue 11: Wizard's own Allow sheet, inside the asking app, reads and decides that app's requests.
+        c = Client(self.port, 'box.tail1234.ts.net', 'https://box.tail1234.ts.net')
+        box = 'https://box.tail1234.ts.net'
+        who = {'Tailscale-User-Login': 'owner@example.com', 'X-Wizard-App-Access': '1', 'Sec-Fetch-Site': 'same-origin'}
+        broker = self.app.broker
+        with broker.lock:
+            state = broker._copy()
+            state['accounts']['acc-sheet'] = {'id': 'acc-sheet', 'email': 'me@example.com', 'status': 'active', 'scopes': [], 'services': []}
+            broker._commit(state)
+        try:
+            asked = broker.request_access('app:wizard-social', ['youtube.subscriptions'], reason='Follow your YouTube channels')['request']
+            broker.request_access('app:other-app', ['gmail.search'])
+            status, doc, _ = c.send('GET', '/api/panel/requests?app=wizard-social', headers=who, browser=False)
+            self.assertEqual(status, 200, doc)
+            self.assertEqual([(r['id'], r['label'], r['reason']) for r in doc['requests']], [(asked['id'], 'Wizard social', 'Follow your YouTube channels')])
+            self.assertEqual(doc['requests'][0]['operations'], [{'id': 'youtube.subscriptions', 'label': 'See the channels you subscribe to', 'writes': False}])
+            self.assertEqual(doc['accounts'], [{'id': 'acc-sheet', 'email': 'me@example.com'}])
+            self.assertNotIn('token', json.dumps(doc))
+            # Refused: no header, the agent-access header, a stranger, a cross-site fetch, another site's Origin,
+            # another app's request, a bad body.
+            self.assertEqual(c.send('GET', '/api/panel/requests?app=wizard-social', headers={**who, 'X-Wizard-App-Access': ''}, browser=False)[0], 403)
+            self.assertEqual(c.send('GET', '/api/panel/requests?app=wizard-social', headers={'Tailscale-User-Login': 'owner@example.com', 'X-Wizard-Agent-Access': '1'}, browser=False)[0], 403)
+            self.assertEqual(c.send('GET', '/api/panel/requests?app=wizard-social', headers={**who, 'Tailscale-User-Login': 'guest@example.com'}, browser=False)[0], 401)
+            self.assertEqual(c.send('GET', '/api/panel/requests?app=wizard-social', headers={**who, 'Sec-Fetch-Site': 'cross-site'}, browser=False)[0], 403)
+            self.assertEqual(c.send('GET', '/api/panel/requests?app=Bad!', headers=who, browser=False)[0], 400)
+            url = '/api/panel/requests/' + asked['id']
+            # Deciding needs a session and its CSRF token, like the app's own approve route
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box}, browser=False)[0], 401)
+            c.bootstrap({'Tailscale-User-Login': 'owner@example.com'})
+            session = {'Cookie': c.cookie, 'X-CSRF-Token': c.csrf}
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box, 'Cookie': c.cookie, 'X-CSRF-Token': 'wrong'}, browser=False)[0], 403)
+            who = {**who, **session}
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True, 'account': 'not-signed-in'}, {**who, 'Origin': box}, browser=False)[0], 400)
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': 'https://evil.example'}, browser=False)[0], 403)
+            self.assertEqual(c.send('POST', url, {'app': 'other-app', 'approve': True}, {**who, 'Origin': box}, browser=False)[0], 404)
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': 'yes'}, {**who, 'Origin': box}, browser=False)[0], 404)
+            self.assertEqual(broker.state['requests'][asked['id']]['status'], 'pending')
+            # Allow: the one active account is shared, the grant exists and the request is gone from the sheet.
+            status, doc, _ = c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box}, browser=False)
+            self.assertEqual((status, doc['requests']), (200, []), doc)
+            self.assertEqual(broker.state['requests'][asked['id']]['status'], 'approved')
+            self.assertEqual([(g['account'], g['operations']) for g in broker.grants_for('app:wizard-social')], [('acc-sheet', ['youtube.subscriptions'])])
+            self.assertEqual(c.send('POST', url, {'app': 'wizard-social', 'approve': True}, {**who, 'Origin': box}, browser=False)[0], 404)
+        finally:
+            with broker.lock:
+                state = broker._copy()
+                state['accounts'].pop('acc-sheet', None)
+                state['grants'] = {k: g for k, g in state['grants'].items() if g['client'] != 'app:wizard-social'}
+                state['requests'] = {k: r for k, r in state['requests'].items() if r['client'] not in ('app:wizard-social', 'app:other-app')}
+                broker._commit(state)
+
     def test_agent_access_panel_for_connected_accounts(self):
         # wizard-google#30: Connected accounts' Agent access screen reads and sets this app's levels; kept only here.
         c = Client(self.port, 'box.tail1234.ts.net', 'https://box.tail1234.ts.net')
