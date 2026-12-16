@@ -385,7 +385,7 @@
     const again = link(first ? 'Open the sign-in window ↗' : 'Open the window again ↗', go, first ? 'wz-button' : 'wz-button secondary');
     again.addEventListener('click', e => { if (!framed()) { e.preventDefault(); const t = window.open(go, '_blank'); if (t) { t.opener = null; pollFlow(flow, go, t, out); } } });
     openSheet(first ? 'Connect Google' : 'Finish in the new window', el('p', text, 'muted'), steps, first ? '' : el('div', null, 'spinner', { 'aria-hidden': 'true' }),
-      actionsOf(again, button('Cancel', () => { stopPolling(); api('api/quick/flow/cancel', { flow }).catch(() => {}); if (tab && !tab.closed) tab.close(); sheetClose(); }, 'wz-button secondary')));
+      actionsOf(again, button('Cancel', () => { stopPolling(); api('api/quick/flow/cancel', { flow }).catch(() => {}); if (tab && !tab.closed) tab.close(); sheetClose(); }, 'wz-button secondary dismiss')));
   }
   function framed() { return window.top !== window; }
   function pollFlow(flow, go, tab, out) {
@@ -545,7 +545,7 @@
       openSheet('Finish in the Google tab', el('p', 'Choose your account and press Continue or Allow. When Google sends you back, tap Return to Wizard. This page updates by itself.', 'muted'),
         el('div', null, 'spinner', { 'aria-hidden': 'true' }),
         actionsOf(link(tab ? 'Open Google again ↗' : 'Open Google ↗', out.authorization_url, tab ? 'wz-button secondary' : 'wz-button'),
-          button('Cancel', async () => { await api('api/oauth/cancel', {}).catch(() => {}); sheetClose(); }, 'wz-button secondary')));
+          button('Cancel', async () => { await api('api/oauth/cancel', {}).catch(() => {}); sheetClose(); }, 'wz-button secondary dismiss')));
       startPolling();
     } catch (e) { if (tab) tab.close(); sheetClose(); say(e.message); }
   }
