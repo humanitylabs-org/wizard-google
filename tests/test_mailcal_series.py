@@ -99,7 +99,7 @@ class SeriesShift(unittest.TestCase):
 
     def test_schema_lists_the_new_arguments(self):
         tool = next(t for t in mailcal.mcp_tools() if t['name'] == 'calendar_update_event')
-        self.assertEqual(tool['inputSchema']['properties']['scope']['enum'], ['occurrence', 'series'])
+        self.assertEqual(tool['inputSchema']['properties']['scope']['enum'], ['occurrence', 'following', 'series'])
         self.assertIn('shift_start_minutes', tool['inputSchema']['properties'])
 
 

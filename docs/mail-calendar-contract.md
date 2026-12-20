@@ -128,6 +128,17 @@ Additions in 1.11 (a series to another day; humanitylabs-org/wizard-calendar#111
   days (multiples of 1440). A rule tied to set dates or a weekday of the month (BYMONTHDAY, 2TU) refuses a day move.
   Listed as feature `series_move_day`.
 
+Additions in 1.12 ("This and following"; humanitylabs-org/wizard-calendar#111):
+- `calendar_update_event` takes `scope: following` on one repeat (`id`): that repeat and every one after it change,
+  the earlier ones stay as they are. Give the same fields as for one event (`start` / `end` are that repeat's new
+  times; a move to another weekday moves the rest along) or a new `recurrence` from there on. The source splits the
+  series the way Google Calendar does: the old series ends just before that repeat (COUNT is cut to the repeats it
+  already had) and a new series starts there with the change; on the first repeat the series itself changes. Answers
+  `series_id` of the series that now holds the repeat.
+- `calendar_delete_event` takes `scope`: `occurrence` (default, as before), `following` (the series ends just before
+  this repeat) or `series` (every repeat).
+- Listed as feature `following`. Front ends offer "This and following" only for a source that lists it.
+
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
 
