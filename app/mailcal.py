@@ -861,8 +861,9 @@ def _moved_rule(lines, days):
 def _update_series(call, calendar, event, args, by):
     start_by, end_by = _shift_arg(args, 'shift_start_minutes'), _shift_arg(args, 'shift_end_minutes')
     rule = _recurrence(args)
-    if not start_by and not end_by and rule is None:
-        raise BadArgs('Nothing to change: give shift_start_minutes and/or shift_end_minutes, or recurrence.')
+    fields = ('title', 'description', 'location', 'attendees', 'color', 'busy', 'visibility', 'reminders', 'add_meet')
+    if not start_by and not end_by and rule is None and all(args.get(k) is None for k in fields):
+        raise BadArgs('Nothing to change: give shift_start_minutes and/or shift_end_minutes, recurrence, or the details to change.')
     if any(args.get(name) is not None for name in ('start', 'end')):
         raise BadArgs('With scope series, move the series with shift_start_minutes / shift_end_minutes, not start / end.')
     base = f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}/events'
@@ -871,8 +872,9 @@ def _update_series(call, calendar, event, args, by):
     if not master_id:
         raise BadArgs('This event does not repeat; change it without scope series.')
     master = item if master_id == item.get('id') else call('GET', f'{base}/{_id({"i": master_id}, "i", r"[A-Za-z0-9_@.-]{1,1024}")}')
+    # Every repeat's details (contract 1.12: colour, Busy / Free, visibility, reminders and Meet too, not only text).
     body = _event_body({k: v for k, v in args.items() if k not in ('start', 'end', 'time_zone', 'end_time_zone', 'recurrence')}, False) \
-        if any(args.get(k) is not None for k in ('title', 'description', 'location', 'attendees')) else {}
+        if any(args.get(k) is not None for k in fields) else {}
     if start_by or end_by:
         start, moved_day = _shifted(master.get('start'), start_by)
         end, _ = _shifted(master.get('end'), end_by)
@@ -893,7 +895,7 @@ def _update_series(call, calendar, event, args, by):
         # Contract 1.10: a new repeat rule for the whole series ([] stops it repeating: only the first one stays).
         body['recurrence'] = rule
         body = _repeating(call, calendar, body, master)
-    updated = call('PATCH', f'{base}/{master_id}', _send(args), _mark(body, by))
+    updated = call('PATCH', f'{base}/{master_id}', _params(args, body), _mark(body, by))
     return {'updated': True, 'scope': 'series', 'series_id': master_id, 'event': _event(updated, calendar)}
 
 

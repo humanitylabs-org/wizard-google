@@ -137,6 +137,8 @@ Additions in 1.12 ("This and following"; humanitylabs-org/wizard-calendar#111):
   `series_id` of the series that now holds the repeat.
 - `calendar_delete_event` takes `scope`: `occurrence` (default, as before), `following` (the series ends just before
   this repeat) or `series` (every repeat).
+- `calendar_update_event` `scope: series` also takes `color`, `busy`, `visibility`, `reminders` and `add_meet`, and
+  may carry only details (no shift, no `recurrence`): every repeat's details change.
 - Listed as feature `following`. Front ends offer "This and following" only for a source that lists it.
 
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,

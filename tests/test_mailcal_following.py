@@ -178,6 +178,22 @@ class Following(unittest.TestCase):
         self.assertEqual([c[0] for c in cal.calls if c[0] != 'GET'], [])
 
 
+class SeriesDetails(unittest.TestCase):
+    def test_every_repeat_gets_the_details(self):
+        cal = FakeCalendar(OPEN)
+        mailcal.calendar_update_event(cal, {'id': 'sync_20261116', 'scope': 'series', 'color': '3', 'busy': False,
+                                            'reminders': [30, 1440], 'add_meet': True})
+        method, url, params, body = cal.calls[-1]
+        self.assertEqual((method, url), ('PATCH', f'{BASE}/sync'))
+        self.assertEqual(params, {'sendUpdates': 'all', 'conferenceDataVersion': 1})
+        self.assertEqual((body['colorId'], body['transparency']), ('3', 'transparent'))
+        self.assertEqual(body['reminders']['overrides'], [{'method': 'popup', 'minutes': 30}, {'method': 'popup', 'minutes': 1440}])
+        self.assertNotIn('start', body)
+        self.assertNotIn('recurrence', body)
+        with self.assertRaises(mailcal.BadArgs):
+            mailcal.calendar_update_event(cal, {'id': 'sync_20261116', 'scope': 'series'})
+
+
 class DeleteFollowing(unittest.TestCase):
     def test_delete_fourth_and_later(self):
         cal = FakeCalendar(WEEKLY10)
