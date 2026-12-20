@@ -3,8 +3,8 @@
 # No named volumes (backups skip those). The page, apps and agents never receive a Google token.
 services:
   wizard-google:
-    # Built and pushed by .github/workflows/image.yml (amd64 + arm64) from commit abdbc3b; source: app/Dockerfile.
-    image: ghcr.io/humanitylabs-org/wizard-google:sha-abdbc3bd9f5ed7e185aa6c7b23f7e928ccb2ffea@sha256:d9c09fde87c1aecae3e2a23b730be8f586b4130f4d2e0a12e418cef6f9d3dbef
+    # Built and pushed by .github/workflows/image.yml (amd64 + arm64) from commit 4a905e0; source: app/Dockerfile.
+    image: ghcr.io/humanitylabs-org/wizard-google:sha-4a905e0ac4f2bf449e57dbfd9189c614ca213343@sha256:010c3e9f261be7b462fec2f25605107cbfa20f8271463c36eb6241810d3285f7
     # A fresh App Manager data bind is root-owned; retain the sandbox below.
     user: "0:0"
     read_only: true
