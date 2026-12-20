@@ -799,24 +799,60 @@ def _shifted(when, minutes):
     return out, wall.date() != datetime.datetime.fromisoformat(match.group(1)).date()
 
 
+def _days_moved(old, new):
+    """Whole days a series' start moved, counted in the series' own zone (start.timeZone), which is where its RRULE
+    weekdays count; Google answers dateTime in the calendar's zone, so the offset alone can be another day."""
+    if old.get('date'):
+        return (datetime.date.fromisoformat(new['date']) - datetime.date.fromisoformat(str(old['date'])[:10])).days
+    a = datetime.datetime.fromisoformat(str(old['dateTime']).replace('Z', '+00:00'))
+    b = datetime.datetime.fromisoformat(str(new['dateTime']).replace('Z', '+00:00'))
+    zone = old.get('timeZone')
+    if zone and a.tzinfo:
+        from zoneinfo import ZoneInfo
+        try:
+            tz = ZoneInfo(zone)
+            a, b = a.astimezone(tz), b.astimezone(tz)
+        except (KeyError, ValueError):
+            pass
+    return (b.date() - a.date()).days
+
+
+def _moved_dates(line, days):
+    """An EXDATE / RDATE line with each date moved by `days` (a skipped repeat stays skipped on its new day)."""
+    head, _, values = line.partition(':')
+    out = []
+    for v in values.split(','):
+        if len(v) >= 8 and v[:8].isdigit():
+            d = datetime.date(int(v[:4]), int(v[4:6]), int(v[6:8])) + datetime.timedelta(days=days)
+            v = d.strftime('%Y%m%d') + v[8:]
+        out.append(v)
+    return f'{head}:{",".join(out)}'
+
+
 def _moved_rule(lines, days):
     """The series' RRULE with its plain weekdays (BYDAY=MO,WE) moved by `days`. Rules tied to a weekday in the month
     (2TU) or to a day of the month can't follow, so they are refused; EXDATE / RDATE lines stay as they are."""
     out = []
     for line in lines:
+        if isinstance(line, str) and (line.startswith('EXDATE') or line.startswith('RDATE')):
+            out.append(_moved_dates(line, days))
+            continue
         if not isinstance(line, str) or not line.startswith('RRULE:'):
             out.append(line)
             continue
         parts = []
         for part in line[6:].split(';'):
             key, _, value = part.partition('=')
-            if key in ('BYMONTHDAY', 'BYYEARDAY', 'BYSETPOS', 'BYWEEKNO'):
+            if key in ('BYMONTHDAY', 'BYYEARDAY', 'BYSETPOS', 'BYWEEKNO', 'BYMONTH'):
                 raise BadArgs('This series repeats on set dates; move it to another day in Google Calendar.')
             if key == 'BYDAY':
                 codes = value.split(',')
                 if any(c not in RRULE_DAYS for c in codes):
                     raise BadArgs('This series repeats on a weekday of the month; move it to another day in Google Calendar.')
                 value = ','.join(RRULE_DAYS[(RRULE_DAYS.index(c) + days) % 7] for c in codes)
+            if key == 'UNTIL' and value[:8].isdigit():
+                # The last repeat moves too, so the end moves with it.
+                value = (datetime.date(int(value[:4]), int(value[4:6]), int(value[6:8])) + datetime.timedelta(days=days)).strftime('%Y%m%d') + value[8:]
             parts.append(f'{key}={value}')
         out.append('RRULE:' + ';'.join(parts))
     return out
@@ -847,11 +883,10 @@ def _update_series(call, calendar, event, args, by):
         if ends_first:
             raise BadArgs('The series would end before it starts.')
         body.update(start=start, end=end)
-        if moved_day and rule is None:
+        days = _days_moved(master['start'], start)
+        if days and rule is None:
             # Contract 1.11: every repeat moves to another day: the rule's weekdays move with it (Monday -> Tuesday).
-            old = datetime.date.fromisoformat(str(master['start'].get('date') or master['start']['dateTime'])[:10])
-            new = datetime.date.fromisoformat(str(start.get('date') or start['dateTime'])[:10])
-            moved = _moved_rule(master.get('recurrence') or [], (new - old).days)
+            moved = _moved_rule(master.get('recurrence') or [], days)
             if moved != (master.get('recurrence') or []):
                 body['recurrence'] = moved
     if rule is not None:
