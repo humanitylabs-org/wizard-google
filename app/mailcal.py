@@ -938,12 +938,12 @@ def _rule_lines(master):
 
 
 def _earlier_repeats(call, base, master_id, split):
-    """How many repeats (skipped ones included, as COUNT counts them) come before the split."""
+    """How many repeats (skipped ones included, as COUNT counts them) come before the split. Only for a COUNT series
+    (at most 999 repeats), so it lists them all: Google's timeMax filters on a repeat's current start, which would miss a
+    repeat moved past the split; originalStartTime says where each one belongs."""
     seen, token = 0, None
-    all_day = isinstance(split, datetime.date) and not isinstance(split, datetime.datetime)
-    limit = (split + datetime.timedelta(days=1)).isoformat() + 'T00:00:00Z' if all_day else split.isoformat()
     for _ in range(20):
-        params = {'showDeleted': 'true', 'maxResults': 2500, 'timeMax': limit, **({'pageToken': token} if token else {})}
+        params = {'showDeleted': 'true', 'maxResults': 2500, **({'pageToken': token} if token else {})}
         page = call('GET', f'{base}/{master_id}/instances', params)
         for i in page.get('items') or []:
             if isinstance(i, dict) and _instant(_split_point(i)) < split:
@@ -1049,7 +1049,7 @@ def _update_following(call, calendar, event, args, by):
         elif not first:
             body['recurrence'] = rest
     body = _repeating(call, calendar, body, master)
-    params = {**_send(args), **({'conferenceDataVersion': 1} if 'conferenceData' in body else {})}
+    params = _params(args, body)
     if first:
         updated = call('PATCH', f'{base}/{master_id}', params, _mark(body, by))
         return {'updated': True, 'scope': 'following', 'series_id': master_id, 'event': _event(updated, calendar)}

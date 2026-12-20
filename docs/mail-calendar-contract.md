@@ -134,7 +134,8 @@ Additions in 1.12 ("This and following"; humanitylabs-org/wizard-calendar#111):
   times; a move to another weekday moves the rest along) or a new `recurrence` from there on. The source splits the
   series the way Google Calendar does: the old series ends just before that repeat (COUNT is cut to the repeats it
   already had) and a new series starts there with the change; on the first repeat the series itself changes. Answers
-  `series_id` of the series that now holds the repeat.
+  `series_id` of the series that now holds the repeat. Repeats after it that were changed one by one stay as they
+  were in the old series and end with it (Google Calendar does the same).
 - `calendar_delete_event` takes `scope`: `occurrence` (default, as before), `following` (the series ends just before
   this repeat) or `series` (every repeat).
 - `calendar_update_event` `scope: series` also takes `color`, `busy`, `visibility`, `reminders` and `add_meet`, and
