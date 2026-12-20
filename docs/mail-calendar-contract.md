@@ -101,6 +101,16 @@ Additions in 1.8 (guests' mail, backward compatible; humanitylabs-org/wizard-cal
   ask "Send / Don't send" only for a source that lists it. Microsoft Graph has no such switch (Outlook always tells
   guests), so wizard-microsoft does not list it.
 
+Additions in 1.9 (event details, backward compatible; humanitylabs-org/wizard-calendar#111):
+- Events carry `color` (the source's event colour id, `""` = the calendar's colour; Google: `1`-`11`), `busy` (true =
+  Busy, false = Free) and `visibility` (`default`, `public` or `private`).
+- `calendar_create_event` and `calendar_update_event` (not `scope: series`) take the same `color`, `busy` and
+  `visibility`, plus `reminders` (`"default"` = the calendar's own reminders, or up to 5 minutes before the start for a
+  pop-up; `[]` turns them off for this event) and `add_meet: true` (Google: the event gets a Google Meet link, read back
+  as `online_meeting`). Fields left out stay as they are.
+- `GET /v1/status` `mail_calendar.features` names each one a source supports: `color`, `busy`, `visibility`,
+  `reminders`, `meet`. Front ends show a control only for a source that lists it.
+
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
 
