@@ -93,6 +93,14 @@ Additions in 1.7 (reminders, backward compatible; humanitylabs-org/wizard-os#119
   reminder off for this event; `null` or absent (a source before 1.7) means unknown, and Calendar uses its own default.
 - Calendar (switch `reminders`) posts a phone notification through the Notifications app at those times.
 
+Additions in 1.8 (guests' mail, backward compatible; humanitylabs-org/wizard-calendar#111):
+- `calendar_create_event`, `calendar_update_event` (also with `scope: series`) and `calendar_delete_event` take
+  `send_updates`: `all` (the default, as before: guests get the invitation, update or cancellation) or `none` (the change
+  is saved and no guest gets mail). Anything else is `invalid_arguments`.
+- `GET /v1/status` lists `mail_calendar.features`; a source that honours the choice names `send_updates` there. Front ends
+  ask "Send / Don't send" only for a source that lists it. Microsoft Graph has no such switch (Outlook always tells
+  guests), so wizard-microsoft does not list it.
+
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
 
