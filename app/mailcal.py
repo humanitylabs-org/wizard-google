@@ -681,6 +681,28 @@ def _recurrence(args):
     return [_rrule(r) for r in value]
 
 
+def _repeating(call, calendar, body, item=None):
+    """Google needs a named time zone on a repeating event's start and end, and an UNTIL of the start's kind (a date for
+    all-day, a UTC time otherwise). Times given with only an offset get the event's own zone or the calendar's."""
+    rule = body.get('recurrence') or []
+    start, end = body.get('start') or (item or {}).get('start') or {}, body.get('end') or (item or {}).get('end') or {}
+    all_day = bool(start.get('date'))
+    for r in rule:
+        until = next((p[6:] for p in r[6:].split(';') if p.startswith('UNTIL=')), None)
+        if until is not None and (len(until) == 8) != all_day:
+            raise BadArgs('UNTIL must be a date (20270131) for an all-day event and a UTC time (20270131T165900Z) otherwise.')
+    if all_day or not rule:
+        return body
+    zone = None
+    for when in (start, end):
+        if when.get('dateTime') and not when.get('timeZone'):
+            zone = zone or (item or {}).get('start', {}).get('timeZone') or \
+                str(call('GET', f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}').get('timeZone') or 'UTC')
+    body['start'] = {**start, 'timeZone': start.get('timeZone') or zone} if start.get('dateTime') else start
+    body['end'] = {**end, 'timeZone': end.get('timeZone') or start.get('timeZone') or zone} if end.get('dateTime') else end
+    return body
+
+
 def _event_body(args, creating):
     body = {}
     if creating or args.get('title') is not None:
@@ -737,7 +759,7 @@ def _send(args):
 
 def calendar_create_event(call, args, by='owner'):
     calendar = _calendar(args)
-    body = _event_body(args, True)
+    body = _repeating(call, calendar, _event_body(args, True))
     created = call('POST', f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}/events', _params(args, body), _mark(body, by))
     return {'created': True, 'event': _event(created, calendar)}
 
@@ -797,6 +819,7 @@ def _update_series(call, calendar, event, args, by):
     if rule is not None:
         # Contract 1.10: a new repeat rule for the whole series ([] stops it repeating: only the first one stays).
         body['recurrence'] = rule
+        body = _repeating(call, calendar, body, master)
     updated = call('PATCH', f'{base}/{master_id}', _send(args), _mark(body, by))
     return {'updated': True, 'scope': 'series', 'series_id': master_id, 'event': _event(updated, calendar)}
 
@@ -811,6 +834,14 @@ def calendar_update_event(call, args, by='owner'):
     if any(args.get(name) is not None for name in ('shift_start_minutes', 'shift_end_minutes')):
         raise BadArgs('shift_start_minutes / shift_end_minutes need scope series.')
     body = _event_body(args, False)
+    if args.get('recurrence') is not None:
+        # A single event starts repeating (contract 1.10); one repeat of a series changes its rule only with scope series.
+        if not body.get('recurrence'):
+            raise BadArgs('recurrence [] stops a series: use it with scope series.')
+        item = call('GET', f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}/events/{event}')
+        if item.get('recurringEventId') or item.get('recurrence'):
+            raise BadArgs('This event already repeats: change its repeat with scope series.')
+        body = _repeating(call, calendar, body, item)
     updated = call('PATCH', f'{CALENDAR}/calendars/{urllib.parse.quote(calendar, safe="")}/events/{event}', _params(args, body),
                    _mark(body, by))
     return {'updated': True, 'event': _event(updated, calendar)}
