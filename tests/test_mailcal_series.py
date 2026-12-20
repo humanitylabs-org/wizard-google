@@ -78,11 +78,9 @@ class SeriesShift(unittest.TestCase):
         before = copy.deepcopy(self.fake.items)
         cases = [
             dict(id='one', scope='series', shift_start_minutes=30, shift_end_minutes=30),        # not repeating
-            dict(id='wk', scope='series', shift_start_minutes=-660, shift_end_minutes=-660),     # to Sunday
-            dict(id='wk', scope='series', shift_start_minutes=840, shift_end_minutes=840),       # past midnight
             dict(id='wk', scope='series', shift_start_minutes=60),                               # ends before start
             dict(id='wk', scope='series'),                                                       # nothing to change
-            dict(id='wk', scope='series', shift_start_minutes=2000),                             # too far
+            dict(id='wk', scope='series', shift_start_minutes=20000),                            # more than a week
             dict(id='wk', scope='series', shift_start_minutes='30'),                             # not a number
             dict(id='wk', scope='series', start='2026-11-02T11:00:00+01:00', shift_end_minutes=5),
             dict(id='wk', scope='everything', title='x'),

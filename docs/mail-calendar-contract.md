@@ -122,6 +122,12 @@ Additions in 1.10 (repeats written, backward compatible; humanitylabs-org/wizard
   named zone on a repeating event: times sent with only an offset get the event's own zone or the calendar's. On one
   repeat of a series, or with `[]`, `recurrence` needs `scope: series`.
 
+Additions in 1.11 (a series to another day; humanitylabs-org/wizard-calendar#111):
+- With `scope: series`, `shift_start_minutes` / `shift_end_minutes` may move the series up to a week either way, also to
+  another day: plain weekdays in its RRULE move along (every Monday -> every Tuesday). An all-day series moves by whole
+  days (multiples of 1440). A rule tied to set dates or a weekday of the month (BYMONTHDAY, 2TU) refuses a day move.
+  Listed as feature `series_move_day`.
+
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
 
