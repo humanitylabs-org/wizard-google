@@ -4,7 +4,7 @@
 services:
   wizard-google:
     # Built and pushed by .github/workflows/image.yml (amd64 + arm64) from commit e08c67d; source: app/Dockerfile.
-    image: ghcr.io/humanitylabs-org/wizard-google:sha-e08c67dabd0bded28109cb42fe3172d37a885a92@sha256:d549d526566a38936c0f3e1592c212d2affc7ca5b6af3943dee71be4a3f62545
+    image: ghcr.io/humanitylabs-org/wizard-google:sha-bf7e5afce74c3101c4f5a54056a8d1b6fffd8dff@sha256:37e19bd09a634bf47a5dd38bb6e820b95b87a8507763bee2153f58f406f37aa9
     # A fresh App Manager data bind is root-owned; retain the sandbox below.
     user: "0:0"
     read_only: true
