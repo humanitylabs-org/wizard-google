@@ -110,6 +110,8 @@ Additions in 1.9 (event details, backward compatible; humanitylabs-org/wizard-ca
   as `online_meeting`). Fields left out stay as they are.
 - `GET /v1/status` `mail_calendar.features` names each one a source supports: `color`, `busy`, `visibility`,
   `reminders`, `meet`. Front ends show a control only for a source that lists it.
+- `end_time_zone` (create and update): the IANA zone of a local `end` when it differs from `time_zone` (a flight from
+  Asia/Bangkok to Asia/Tokyo). Events already read back each end's own `time_zone`. Listed as feature `end_time_zone`.
 
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
