@@ -61,12 +61,24 @@ class Details(unittest.TestCase):
                 mailcal.calendar_update_event(call, {'id': 'e1', **bad})
         self.assertEqual(call.calls, [])
 
+    def test_end_in_another_zone(self):
+        call = Recorder()
+        mailcal.calendar_create_event(call, {'title': 'Flight', 'start': '2026-11-02T10:00', 'end': '2026-11-02T17:30',
+                                             'time_zone': 'Asia/Bangkok', 'end_time_zone': 'Asia/Tokyo'})
+        body = call.calls[0][3]
+        self.assertEqual(body['start'], {'dateTime': '2026-11-02T10:00:00', 'timeZone': 'Asia/Bangkok'})
+        self.assertEqual(body['end'], {'dateTime': '2026-11-02T17:30:00', 'timeZone': 'Asia/Tokyo'})
+        mailcal.calendar_update_event(call, {'id': 'e1', 'end': '2026-11-02T18:00', 'time_zone': 'Asia/Bangkok'})
+        self.assertEqual(call.calls[1][3]['end'], {'dateTime': '2026-11-02T18:00:00', 'timeZone': 'Asia/Bangkok'})
+        with self.assertRaises(mailcal.BadArgs):
+            mailcal.calendar_update_event(call, {'id': 'e1', 'end': '2026-11-02T18:00', 'end_time_zone': 'Asia/Tokyo; rm'})
+
     def test_tools_and_status_name_them(self):
         schemas = {name: schema for name, _, _, schema in mailcal.SCHEMAS}
         for tool in ('calendar_create_event', 'calendar_update_event'):
             for key in ('color', 'busy', 'visibility', 'reminders', 'add_meet'):
                 self.assertIn(key, schemas[tool]['properties'])
-        for feature in ('color', 'busy', 'visibility', 'reminders', 'meet'):
+        for feature in ('color', 'busy', 'visibility', 'reminders', 'meet', 'end_time_zone'):
             self.assertIn(feature, mailcal.FEATURES)
 
 
