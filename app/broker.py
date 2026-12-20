@@ -827,7 +827,7 @@ class Broker:
                             + [{'email': a['email'], 'label': a.get('label', ''), 'status': a['status'], 'services': self.quick.services_on(a),
                                 'commands': [], 'via': 'composio'} for a in self.quick.section()['accounts'].values()],
                 'services': {sv: spec['label'] for sv, spec in SERVICES.items()},
-                'mail_calendar': {'contract': mailcal.CONTRACT,
+                'mail_calendar': {'contract': mailcal.CONTRACT, 'features': list(mailcal.FEATURES),
                                   'tools': self.access.visible_tools(caller, sorted(mailcal.TOOLS) + ['calendar_suggestions']),
                                   'note': 'mail_* and calendar_* work on every account with Gmail/Calendar on. google_run (gog) needs an own-client account.'},
                 'app_link': '/wizard-os-home/?open=wizard-google'}
