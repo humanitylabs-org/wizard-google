@@ -113,6 +113,12 @@ Additions in 1.9 (event details, backward compatible; humanitylabs-org/wizard-ca
 - `end_time_zone` (create and update): the IANA zone of a local `end` when it differs from `time_zone` (a flight from
   Asia/Bangkok to Asia/Tokyo). Events already read back each end's own `time_zone`. Listed as feature `end_time_zone`.
 
+Additions in 1.10 (repeats written, backward compatible; humanitylabs-org/wizard-calendar#111):
+- `calendar_create_event` and `calendar_update_event` take `recurrence`: a list with one RRULE (RFC 5545: FREQ
+  DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, BYDAY, BYMONTHDAY, BYMONTH, COUNT or UNTIL, WKST). On create the event repeats;
+  on a single event it starts repeating; with `scope: series` it replaces the series' rule (`[]` stops it repeating)
+  and may come without shift_start_minutes / shift_end_minutes. Listed as feature `recurrence`.
+
 Message summary: `id`, `thread_id`, `from` {name, email}, `to[]`, `cc[]`, `subject`, `date` (ISO 8601), `snippet`,
 `unread`, `labels[]`.
 
