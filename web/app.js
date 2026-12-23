@@ -200,7 +200,7 @@
       el('p', r.account ? `On ${accountName(r.account)}` : 'On an account you choose', 'muted'));
     if (r.reason) card.append(el('p', `“${r.reason}”`, 'reason'));
     const acts = el('div', null, 'actions');
-    acts.append(button('Allow', () => r.account || home.accounts.length === 1 ? decide(r, true, r.account || home.accounts[0].id) : chooseAccountSheet(r)),
+    acts.append(button('Allow', () => allow(r)),
       button('Decline', () => decide(r, false), 'wz-button secondary'));
     card.append(acts);
     return card;
@@ -487,8 +487,8 @@
   function actionsOf(...buttons) { const a = el('div', null, 'actions'); a.append(...buttons); return a; }
   function padded(...buttons) { const a = actionsOf(...buttons); a.classList.add('pad'); return a; }
 
-  function connectSheet() {
-    const chosen = new Set(home.services.filter(s => s.default).map(s => s.id));
+  function connectSheet(extra = []) {
+    const chosen = new Set([...home.services.filter(s => s.default).map(s => s.id), ...extra]);
     const list = el('div', null, 'wz-list');
     for (const s of home.services) {
       const t = toggle(chosen.has(s.id), s.label, s.what, () => { chosen.has(s.id) ? chosen.delete(s.id) : chosen.add(s.id); t.setAttribute('aria-pressed', String(chosen.has(s.id))); });
@@ -566,8 +566,32 @@
     }, 1500);
   }
   function stopPolling() { if (polling) { clearInterval(polling); polling = null; } }
-  function chooseAccountSheet(r) {
-    openSheet(`${r.label}: which account?`, ...home.accounts.map(a => row(a.label || a.email, a.label ? a.email : null, () => decide(r, true, a.id), initial(a.email))));
+  // Allow on a request (wizard-os#1818): an app grant can only name an account signed in here (Wizard's Google app or
+  // your own client) and active; Quick connect accounts are Composio's and serve your own agent only. So pick among
+  // those, and when there are none say why and offer the sign-in instead of an empty picker.
+  const shareable = () => home.accounts.filter(a => a.status === 'active');
+  function allow(r) {
+    if (r.account) return decide(r, true, r.account);
+    const can = shareable();
+    if (can.length === 1) return decide(r, true, can[0].id);
+    return can.length ? chooseAccountSheet(r, can) : noAccountSheet(r);
+  }
+  function chooseAccountSheet(r, can) {
+    openSheet(`${r.label}: which account?`, ...can.map(a => row(a.label || a.email, a.label ? a.email : null, () => decide(r, true, a.id), initial(a.email))));
+  }
+  function noAccountSheet(r) {
+    const groups = [...new Set(r.operations.map(id => (home.operations.find(o => o.id === id) || {}).group).filter(Boolean))];
+    const wanted = home.services.filter(s => groups.includes(s.label)).map(s => s.id);
+    const what = groups.length ? groups.join(' and ') : 'Google';
+    const why = home.quick.accounts.length
+      ? `Your accounts here use Quick connect, which can't be shared with other apps: it lets only your own agent use Gmail and Calendar.`
+      : home.accounts.length ? 'Your Google account here needs signing in again first.' : 'No Google account is signed in here yet.';
+    openSheet(`${r.label} needs a Google sign-in`,
+      el('p', `${r.label} asks for ${what}. ${why}`, 'muted'),
+      el('p', `Sign in to Google here once, then tap Allow again. ${r.label}'s request keeps waiting.`, 'muted'),
+      actionsOf(button('Sign in to Google', () => { sheetClose(); if (ready()) connectSheet(wanted); else signInSheet(); }),
+        button('Decline', () => decide(r, false), 'wz-button secondary'),
+        button('Not now', sheetClose, 'wz-button secondary dismiss')));
   }
   function newCallerSheet() {
     const input = el('input', null, 'wz-field', { placeholder: 'App id, e.g. music', 'aria-label': 'App id', autocapitalize: 'off', spellcheck: 'false' });
