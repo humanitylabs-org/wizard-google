@@ -1,6 +1,6 @@
 """QA preview: the real server and UI with a labelled FAKE Google, seeded into one of three states.
 
-    python3 qa/preview.py --port 18890 --scenario fresh|paste|connected|quick|quick-connected|composio|composio-ready [--core <wizard-ux>/web/core]
+    python3 qa/preview.py --port 18890 --scenario fresh|paste|connected|quick|quick-connected|composio|composio-ready|composio-ask [--core <wizard-ux>/web/core]
 
 composio*: Quick connect through a FAKE Composio (tests/test_quick.py). Paste ak_good_key_1234567890 to see a key accepted,
 anything else of key shape to see Composio's 401 path.
@@ -47,7 +47,7 @@ def seed(app, scenario):
     broker, fake = app.broker, app.broker.transport
     if scenario in ('fresh', 'quick', 'composio'):
         return
-    if scenario == 'composio-ready':
+    if scenario in ('composio-ready', 'composio-ask'):
         q = broker.quick
         q.add_key(GOOD, 'Personal')
         for service in ('gmail', 'calendar'):
@@ -56,6 +56,8 @@ def seed(app, scenario):
             app.composio_fake.activate()
             q.status('seed')
         broker.mailcal_call('agent:main', 'mail_search', {'query': 'is:unread'})
+        if scenario == 'composio-ask':  # wizard-os#1818: only Quick connect accounts, and Social asks for YouTube
+            broker.request_access('app:social', ['youtube.subscriptions'], reason='Show the channels you follow in your feed')
         return
     if scenario == 'quick-connected':
         work = quick_sign_in(broker, fake.google, '222', 'alex@studio.example', ['gmail', 'calendar', 'drive', 'contacts'])
@@ -86,7 +88,7 @@ def seed(app, scenario):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--port', type=int, default=18890)
-    parser.add_argument('--scenario', default='connected', choices=['fresh', 'paste', 'connected', 'quick', 'quick-connected', 'composio', 'composio-ready'])
+    parser.add_argument('--scenario', default='connected', choices=['fresh', 'paste', 'connected', 'quick', 'quick-connected', 'composio', 'composio-ready', 'composio-ask'])
     parser.add_argument('--core', default='', help='wizard-ux web/core folder: serves the real shared app-client.js at /wizard-os-home/core/')
     args = parser.parse_args()
     quick = args.scenario.startswith('quick')
